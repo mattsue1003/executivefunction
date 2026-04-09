@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>樂齡大腦體操 - 執行功能密碼轉換產生器</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        /* --- 基礎設定 --- */
+        body { 
+            font-family: "Microsoft JhengHei", "Heiti TC", sans-serif; 
+            background: #f4f7f6; 
+            margin: 0; 
+            padding: 20px; 
+            color: #2c3e50;
+        }
+        
+        /* 綠色系主題，代表活力與生機 */
+        :root {
+            --primary-color: #27ae60;
+            --primary-hover: #2ecc71;
+            --accent-color: #e74c3c;
+            --dark-color: #2c3e50;
+            --box-bg: #fdfdfd;
+        }
+
+        /* --- 控制面板 --- */
+        .controls {
+            background: white; 
+            padding: 25px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            max-width: 900px; 
+            margin: 0 auto 30px auto; 
+            border-top: 6px solid var(--primary-color);
+        }
+        
+        .controls h2 { 
+            margin-top: 0; 
+            color: var(--dark-color);
+            display: flex; align-items: center; gap: 10px;
+        }
+
+        .designer-info {
+            margin-bottom: 20px;
+            font-size: 1.0rem;
+            color: #666;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+            line-height: 1.5;
+        }
+        .designer-info strong { color: var(--primary-color); }
+
+        .control-grid { 
+            display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+        }
+        
+        .control-group { display: flex; flex-direction: column; }
+        
+        label { font-weight: bold; margin-bottom: 6px; color: #444; font-size: 0.9rem; }
+        
+        input, select { 
+            padding: 10px; border: 1px solid #ddd; border-radius: 6px; 
+            font-size: 16px; background-color: #fafafa;
+        }
+
+        .rule-display {
+            grid-column: 1 / -1;
+            background: #eefaf3;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px dashed var(--primary-color);
+            margin-top: 10px;
+        }
+        .rule-display h3 { margin: 0 0 10px 0; font-size: 1.1rem; color: var(--primary-color); }
+        .rule-text { font-size: 1.1rem; font-weight: bold; color: #333; line-height: 1.5;}
+
+        .btn-group { grid-column: 1 / -1; display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap; }
+        
+        button {
+            flex: 1; min-width: 180px; padding: 14px; border: none; border-radius: 8px; 
+            font-size: 16px; font-weight: bold; cursor: pointer; color: white;
+            transition: all 0.2s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        button:active { transform: translateY(1px); box-shadow: none; }
+        
+        .gen-btn { background: var(--primary-color); }
+        .gen-btn:hover { background: var(--primary-hover); }
+        .print-btn { background: #34495e; }
+        .pdf-btn { background: #e67e22; }
+
+        /* --- A4 紙張樣式 --- */
+        .page-container { 
+            width: 210mm; margin: 0 auto; overflow-x: auto;
+        }
+        
+        .sheet {
+            background: white; width: 210mm; height: 297mm; 
+            padding: 15mm 20mm; box-sizing: border-box;
+            margin-bottom: 30px; box-shadow: 0 0 20px rgba(0,0,0,0.1); 
+            display: flex; flex-direction: column; position: relative;
+            min-width: 210mm;
+        }
+
+        .sheet-header { border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 15px; }
+        .sheet-title { text-align: center; font-size: 24pt; font-weight: 900; margin-bottom: 10px; color: #222; }
+        .sheet-info { display: flex; justify-content: space-between; font-size: 12pt; color: #555; }
+
+        /* --- 任務區塊 --- */
+        .task-area { flex-grow: 1; display: flex; flex-direction: column; }
+
+        /* 密碼表 (Key) 區域 */
+        .key-container {
+            display: flex; justify-content: center; gap: 30px; margin-bottom: 20px;
+        }
+        .key-box {
+            border: 3px solid #333; border-radius: 8px; padding: 10px 20px;
+            background: #fff; text-align: center;
+        }
+        .key-box.dashed { border-style: dashed; }
+        .key-title { font-size: 14pt; font-weight: bold; margin-bottom: 10px; background: #eee; padding: 5px; border-radius: 4px;}
+        .key-row { display: flex; gap: 15px; font-size: 20pt; justify-content: center;}
+        .key-item { display: flex; flex-direction: column; align-items: center; }
+        .key-symbol { height: 40px; display: flex; align-items: center;}
+        .key-num { font-weight: bold; border-top: 2px solid #ccc; width: 100%; text-align: center; margin-top: 5px; padding-top: 5px; color: var(--primary-color);}
+
+        /* 規則提示文字 */
+        .instruction-text {
+            font-size: 14pt; font-weight: bold; text-align: center; margin-bottom: 20px;
+            padding: 10px; background: #fff3cd; border: 2px solid #ffeeba; border-radius: 8px;
+            color: #856404;
+        }
+
+        /* 答題矩陣網格 */
+        .matrix-grid {
+            display: grid; 
+            gap: 15px 10px; /* row-gap column-gap */
+            flex-grow: 1;
+            align-content: start;
+        }
+
+        .task-item {
+            display: flex; flex-direction: column; align-items: center;
+            border: 2px solid #333; border-radius: 6px;
+            background: var(--box-bg);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .task-item.style-solid { border-style: solid; }
+        .task-item.style-dashed { border-style: dashed; border-width: 3px; }
+
+        .task-symbol {
+            height: 50px; width: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 26pt; border-bottom: 2px solid #ccc;
+            background: #f8f9fa;
+        }
+        .task-symbol.color-red { color: #e74c3c; font-weight: bold; }
+        .task-symbol.color-black { color: #222; }
+
+        .task-input {
+            height: 40px; width: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22pt; font-weight: bold; color: #2980b9;
+        }
+
+        .sheet-footer { 
+            display: flex; justify-content: space-between; align-items: flex-end;
+            font-size: 10pt; color: #888; margin-top: auto; padding-top: 10px;
+        }
+
+        @media print {
+            @page { margin: 0; size: A4 portrait; }
+            .controls { display: none; }
+            .sheet { box-shadow: none; margin: 0; break-inside: avoid; page-break-after: always; }
+            .page-container { width: 100%; margin: 0; }
+            body { background: white; padding: 0; }
+            /* 確保列印時顏色正確 */
+            .task-symbol.color-red { color: #e74c3c !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .instruction-text { background: #fff3cd !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="controls no-print">
+    <h2>執行功能：密碼轉換與抑制產生器</h2>
+    <div class="designer-info">
+        設計者：愛迪樂 鍾孟修 職能治療師<br>
+        <strong>訓練核心：</strong>執行功能 (Executive Function)。<br>
+        包含：工作記憶 (記住密碼代號)、認知轉換 (在不同規則中彈性切換)、抑制控制 (煞車能力，忍住直覺反應)。
+    </div>
+
+    <div class="control-grid">
+        <div class="control-group">
+            <label>📝 標題</label>
+            <input type="text" id="titleInput" value="大腦密碼拆解員">
+        </div>
+
+        <div class="control-group">
+            <label>🚦 難度等級 (執行功能挑戰)</label>
+            <select id="difficulty" onchange="updateRulePreview()">
+                <option value="level1">等級 1 (基礎解碼 - 工作記憶)</option>
+                <option value="level2" selected>等級 2 (雙重規則切換 - 認知彈性)</option>
+                <option value="level3">等級 3 (陷阱抑制 - 抑制控制)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>📐 題數密度</label>
+            <select id="density">
+                <option value="low" selected>低密度 (行6 x 列5 = 30題)</option>
+                <option value="medium">中密度 (行8 x 列6 = 48題)</option>
+                <option value="high">高密度 (行10 x 列6 = 60題)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>📄 頁數</label>
+            <input type="number" id="pageCount" value="1" min="1" max="10">
+        </div>
+
+        <div class="control-group">
+            <label>👀 解答卷</label>
+            <select id="answerMode">
+                <option value="end">在最後產生解答</option>
+                <option value="next">一頁題目接續一頁答案</option>
+                <option value="none">不需要解答</option>
+            </select>
+        </div>
+
+        <div class="rule-display">
+            <h3>📖 目前關卡規則：</h3>
+            <div id="rulePreviewText" class="rule-text"></div>
+        </div>
+    </div>
+
+    <div class="btn-group">
+        <button class="gen-btn" onclick="generateSheets()">✨ 產生任務卷</button>
+        <button class="print-btn" onclick="window.print()">🖨️ 列印</button>
+        <button class="pdf-btn" id="pdfBtn" onclick="downloadPDF()">📱 下載 PDF</button>
+    </div>
+</div>
+
+<div class="page-container" id="outputArea">
+    <!-- 生成結果 -->
+</div>
+
+<script>
+    // 清晰易辨識的符號庫
+    const SYMBOL_POOL = ['★', '▲', '●', '■', '◆', '✚', '✿', '▱'];
+
+    // 取得隨機整數
+    function getRandomInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    // 洗牌陣列
+    function shuffleArray(array) {
+        let curId = array.length;
+        while (0 !== curId) {
+            let randId = Math.floor(Math.random() * curId);
+            curId -= 1;
+            let tmp = array[curId];
+            array[curId] = array[randId];
+            array[randId] = tmp;
+        }
+        return array;
+    }
+
+    // 更新規則預覽說明
+    function updateRulePreview() {
+        const level = document.getElementById('difficulty').value;
+        let text = "";
+        if (level === 'level1') {
+            text = "【單一規則】：請對照上方的「密碼表」，在每個符號下方寫上對應的數字。<br><span style='color:#666; font-size:0.9em; font-weight:normal;'>➔ 訓練目標：處理速度、視覺搜尋、工作記憶。</span>";
+        } else if (level === 'level2') {
+            text = "【彈性切換】：上方有兩張密碼表。若外框是「實線」，請看表A填數字；若外框是「虛線」，請看表B填數字。<br><span style='color:#666; font-size:0.9em; font-weight:normal;'>➔ 訓練目標：認知彈性 (Set-shifting)、持續性注意力。</span>";
+        } else if (level === 'level3') {
+            text = "【煞車抑制】：任務：填入對應數字，但若是「紅色符號」，請不要寫數字，改畫「X」。<br><span style='color:#666; font-size:0.9em; font-weight:normal;'>➔ 訓練目標：抑制控制 (Inhibition)、衝動控制。</span>";
+        }
+        document.getElementById('rulePreviewText').innerHTML = text;
+    }
+
+    // 產生密碼表 HTML
+    function generateKeyHtml(symbols, numbers, title, styleClass) {
+        let html = `
+            <div class="key-box ${styleClass}">
+                <div class="key-title">${title}</div>
+                <div class="key-row">
+        `;
+        for(let i=0; i<symbols.length; i++) {
+            html += `
+                <div class="key-item">
+                    <div class="key-symbol">${symbols[i]}</div>
+                    <div class="key-num">${numbers[i]}</div>
+                </div>
+            `;
+        }
+        html += `</div></div>`;
+        return html;
+    }
+
+    // 產生任務卷主邏輯
+    function generateSheets() {
+        const title = document.getElementById('titleInput').value;
+        const difficulty = document.getElementById('difficulty').value;
+        const density = document.getElementById('density').value;
+        const pages = parseInt(document.getElementById('pageCount').value);
+        const answerMode = document.getElementById('answerMode').value;
+        const container = document.getElementById('outputArea');
+
+        container.innerHTML = '';
+        let allAnswers = [];
+
+        // 設定網格密度
+        let cols, rows, gridStyle;
+        if (density === 'low') { 
+            cols = 6; rows = 5; 
+            gridStyle = `grid-template-columns: repeat(${cols}, 1fr);`; 
+        } else if (density === 'medium') { 
+            cols = 8; rows = 6; 
+            gridStyle = `grid-template-columns: repeat(${cols}, 1fr);`; 
+        } else { 
+            cols = 10; rows = 6; 
+            gridStyle = `grid-template-columns: repeat(${cols}, 1fr);`; 
+        }
+        const totalItems = cols * rows;
+        const symbolCount = 5; // 每次使用 5 個符號
+
+        for (let page = 1; page <= pages; page++) {
+            // 1. 準備本頁的密碼資料
+            let pageSymbols = shuffleArray([...SYMBOL_POOL]).slice(0, symbolCount);
+            
+            let numsA = [1, 2, 3, 4, 5]; // 表 A 數字
+            let numsB = shuffleArray([6, 7, 8, 9, 0]); // 表 B 數字 (Level 2 專用)
+            
+            // 建立查找表 (Map) 以便計算解答
+            let mapA = {}; let mapB = {};
+            for(let i=0; i<symbolCount; i++) {
+                mapA[pageSymbols[i]] = numsA[i];
+                mapB[pageSymbols[i]] = numsB[i];
+            }
+
+            // 2. 構建頂部區域 (密碼表與指示)
+            let keysHtml = '';
+            let instructionHtml = '';
+
+            if (difficulty === 'level1') {
+                keysHtml = `<div class="key-container">${generateKeyHtml(pageSymbols, numsA, '密碼表', 'style-solid')}</div>`;
+                instructionHtml = `<div class="instruction-text" style="white-space: nowrap;">✏️ 任務：請對照上方密碼表，在空格填入正確數字。</div>`;
+            } else if (difficulty === 'level2') {
+                keysHtml = `<div class="key-container">
+                                ${generateKeyHtml(pageSymbols, numsA, '表 A (實線框用)', 'style-solid')}
+                                ${generateKeyHtml(pageSymbols, numsB, '表 B (虛線框用)', 'style-dashed')}
+                            </div>`;
+                instructionHtml = `<div class="instruction-text" style="white-space: nowrap;">🔄 任務：實線框請看【表 A】填寫；虛線框請看【表 B】填寫。</div>`;
+            } else if (difficulty === 'level3') {
+                keysHtml = `<div class="key-container">${generateKeyHtml(pageSymbols, numsA, '密碼表', 'style-solid')}</div>`;
+                instructionHtml = `<div class="instruction-text" style="white-space: nowrap;">任務：填入對應數字，但若是「<span style='color:red'>紅色符號</span>」，請不要寫數字，改畫「X」。</div>`;
+            }
+
+            // 3. 生成題目數據
+            let taskData = [];
+            for (let k = 0; k < totalItems; k++) {
+                let sym = pageSymbols[getRandomInt(0, symbolCount - 1)];
+                let item = { symbol: sym, boxStyle: 'style-solid', colorStyle: 'color-black', answer: '' };
+
+                if (difficulty === 'level1') {
+                    item.answer = mapA[sym];
+                } 
+                else if (difficulty === 'level2') {
+                    // 隨機決定實線或虛線 (大約各半)
+                    let isDashed = Math.random() > 0.5;
+                    if (isDashed) {
+                        item.boxStyle = 'style-dashed';
+                        item.answer = mapB[sym];
+                    } else {
+                        item.answer = mapA[sym];
+                    }
+                } 
+                else if (difficulty === 'level3') {
+                    // 隨機出現紅色干擾 (約 25% 機率)
+                    let isRed = Math.random() < 0.25;
+                    if (isRed) {
+                        item.colorStyle = 'color-red';
+                        item.answer = 'X';
+                    } else {
+                        item.answer = mapA[sym];
+                    }
+                }
+                taskData.push(item);
+            }
+
+            // 4. 渲染題目與解答網格 HTML
+            let gridHtml = `<div class="matrix-grid" style="${gridStyle}">`;
+            let ansGridHtml = `<div class="matrix-grid" style="${gridStyle}">`;
+
+            taskData.forEach(d => {
+                // 題目格子 (無答案)
+                gridHtml += `
+                    <div class="task-item ${d.boxStyle}">
+                        <div class="task-symbol ${d.colorStyle}">${d.symbol}</div>
+                        <div class="task-input"></div>
+                    </div>`;
+                
+                // 解答格子 (有答案，如果是 X 標示紅色)
+                let ansColor = d.answer === 'X' ? 'color:#e74c3c;' : '';
+                ansGridHtml += `
+                    <div class="task-item ${d.boxStyle}">
+                        <div class="task-symbol ${d.colorStyle}">${d.symbol}</div>
+                        <div class="task-input" style="${ansColor}">${d.answer}</div>
+                    </div>`;
+            });
+
+            gridHtml += `</div>`;
+            ansGridHtml += `</div>`;
+
+            // 5. 建立頁面元素
+            const createSheet = (isAnswer, contentGrid) => {
+                const div = document.createElement('div');
+                div.className = 'sheet';
+                div.innerHTML = `
+                    <div class="sheet-header">
+                        <div class="sheet-title">${title} ${isAnswer ? '<span style="color:#e74c3c; font-size:20pt;">[解答卷]</span>' : ''}</div>
+                        <div class="sheet-info">
+                            <span>姓名：__________</span>
+                            <span>日期：____/____/____</span>
+                            <span>所需時間：______ 秒</span>
+                        </div>
+                    </div>
+                    <div class="task-area">
+                        ${keysHtml}
+                        ${instructionHtml}
+                        ${contentGrid}
+                    </div>
+                    <div class="sheet-footer">
+                        <span>第 ${page} 頁 ${isAnswer ? '(解答)' : ''}</span>
+                        <span>設計者：愛迪樂 鍾孟修 職能治療師</span>
+                    </div>
+                `;
+                return div;
+            };
+
+            // 加入畫面
+            container.appendChild(createSheet(false, gridHtml));
+            if (answerMode === 'next') {
+                container.appendChild(createSheet(true, ansGridHtml));
+            } else if (answerMode === 'end') {
+                allAnswers.push(createSheet(true, ansGridHtml));
+            }
+        }
+
+        // 把解答接在最後面
+        if (answerMode === 'end') {
+            allAnswers.forEach(sheet => container.appendChild(sheet));
+        }
+    }
+
+    // PDF 下載功能 (沿用穩定版)
+    async function downloadPDF() {
+        const { jsPDF } = window.jspdf;
+        const btn = document.getElementById('pdfBtn');
+        const originalText = btn.innerText;
+        const title = document.getElementById('titleInput').value;
+        const sheets = document.querySelectorAll('.sheet');
+        
+        btn.disabled = true;
+
+        try {
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const pageWidth = 210;
+            const pageHeight = 297;
+
+            for (let i = 0; i < sheets.length; i++) {
+                btn.innerText = `⏳ 轉檔中 ${i + 1} / ${sheets.length}...`;
+                const sheet = sheets[i];
+                
+                // 複製節點避免排版跑位
+                const clone = sheet.cloneNode(true);
+                clone.style.width = '210mm';
+                clone.style.height = '297mm';
+                clone.style.position = 'fixed'; 
+                clone.style.top = '-10000px'; 
+                clone.style.left = '0';
+                document.body.appendChild(clone);
+
+                const canvas = await html2canvas(clone, {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false
+                });
+
+                document.body.removeChild(clone);
+
+                const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                if (i > 0) pdf.addPage();
+                pdf.addImage(imgData, 'JPEG', 0, 0, pageWidth, pageHeight);
+            }
+
+            btn.innerText = "💾 下載中...";
+            pdf.save(title + '.pdf');
+
+        } catch (err) {
+            console.error(err);
+            alert("PDF 產生失敗，建議使用電腦版 Chrome 瀏覽器操作。");
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    }
+
+    // 網頁載入時初始化
+    window.onload = () => {
+        updateRulePreview();
+        generateSheets();
+    };
+</script>
+
+</body>
+</html>
